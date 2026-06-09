@@ -380,26 +380,22 @@ export default function EquipoPage() {
                                     </button>
                                 </div>
 
-                                {/* LISTADO EN REJILLA REAL DE LA BD */}
+                                {/* REJILLA DE CURSOS Y BOTÓN DE INGRESO (Corrige el error de la foto) */}
                                 {listaGrupos.map(g => (
-                                    <div key={g.id} className="p-6 bg-[#121214] border border-zinc-800 rounded-2xl flex flex-col justify-between h-52 hover:border-indigo-500/30 transition-all shadow-lg group font-mono">
+                                    <div key={g.id} className="p-6 bg-[#121214] border border-zinc-800 rounded-2xl flex flex-col justify-between h-48 hover:border-indigo-500/30 transition-all shadow-lg group font-mono">
                                         <div>
                                             <div className="w-8 h-8 rounded-lg bg-[#09090b] border border-zinc-800 flex items-center justify-center mb-3">
                                                 <Folder className="w-4 h-4 text-zinc-500 group-hover:text-indigo-400 transition-colors" />
                                             </div>
-                                            <h3 className="font-bold text-xs uppercase tracking-wider text-zinc-200">{g.nombre}</h3>
-                                            <p className="text-[9px] text-zinc-600 font-mono mt-1 truncate">HASH: {g.id}</p>
+                                            <h3 className="font-black text-xs uppercase tracking-wider text-zinc-200">{g.nombre}</h3>
+                                            <p className="text-[9px] text-zinc-600 font-mono mt-1 truncate">ID: {g.id.substring(0,8).toUpperCase()}</p>
                                         </div>
-                                        {/* BOTÓN FORZADO PARA DISPARAR EL MODAL DE PIN */}
+                                        
+                                        {/* BOTÓN DE INGRESO QUE APARECERÁ AHORA */}
                                         <button 
-                                            type="button"
                                             onClick={() => { 
-                                                console.log("Clic detectado en:", g); // Debug
-                                                if(!nombreUsuarioGlobal.trim()){ 
-                                                    alert("Digita tu nombre en la barra de arriba, hermano."); 
-                                                    return; 
-                                                } 
-                                                setGrupoSeleccionado(g); // ESTO DEBE ABRIR EL MODAL
+                                                if(!nombreUsuarioGlobal.trim()){ alert("Digita tu nombre en la barra de arriba."); return; } 
+                                                setGrupoSeleccionado(g); 
                                             }} 
                                             className="w-full py-2.5 bg-zinc-850 text-zinc-300 hover:text-white text-[10px] font-black rounded-xl group-hover:bg-indigo-600 transition-all flex items-center justify-center gap-2 border border-zinc-800/80 group-hover:border-indigo-500"
                                         >
