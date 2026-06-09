@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     Users, Calendar, BookOpen, Trash2, Terminal, Activity, Sun, Moon,
-    Plus, X, Send, Filter, Clock, MessageSquare, Layers, Lock, Folder, User, FileText
+    Plus, X, Send, Filter, Clock, MessageSquare, Layers, Lock, Folder, User, FileText, Menu, LayoutGrid
 } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
@@ -38,6 +38,9 @@ export default function EquipoPage() {
     const [selectedTask, setSelectedTask] = useState<any>(null);
     const [nuevoComentario, setNuevoComentario] = useState('');
     const [historialActividad, setHistorialActividad] = useState<string[]>([]);
+
+    // 📱 INTERFAZ MULTI-DESLIZANTE: Control de navegación móvil
+    const [isNavExpanded, setIsNavExpanded] = useState(false);
 
     useEffect(() => {
         const savedTheme = localStorage.getItem('theme-epe-ai');
@@ -113,18 +116,35 @@ export default function EquipoPage() {
         }
     };
 
-    const handleValidarYEntrar = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!nombreUsuarioGlobal.trim()) {
-            setErrorPortal("⚠️ Digita tu alias arriba antes de ingresar.");
+    const handleValidarYEntrar = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (!nombreUsuarioGlobal.trim() || !passwordVerificar.trim()) {
+            alert("⚠️ Pon tu nombre y el PIN para conectarte, mano.");
             return;
         }
-        if (passwordVerificar === grupoSeleccionado.acceso_pin) {
+
+        const grupo = listaGrupos.find(g => g.acceso_pin === passwordVerificar.trim());
+
+        if (grupo) {
             const iniciales = nombreUsuarioGlobal.substring(0, 2).toUpperCase();
-            await supabase.from('perfiles').insert([{ equipo_id: grupoSeleccionado.id, nombre: nombreUsuarioGlobal, inicial: iniciales }]);
-            entrarAlFlujo(grupoSeleccionado);
+            await supabase.from('perfiles').insert([{ equipo_id: grupo.id, nombre: nombreUsuarioGlobal, inicial: iniciales }]);
+            entrarAlFlujo(grupo);
         } else {
-            setErrorPortal("❌ PIN Incorrecto para esta sala.");
+            alert("❌ PIN Incorrecto. No existe ninguna sala con esa clave.");
+        }
+    };
+
+    const handleEliminarEquipo = async (id: string, nombre: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        const confirmar = window.confirm(`¿Seguro que deseas eliminar el clúster "${nombre}" y todas sus tareas, mano?`);
+        if (!confirmar) return;
+
+        const { error } = await supabase.from('equipos').delete().eq('id', id);
+        if (!error) {
+            fetchEquiposDesdeDB();
+            registrarLogLocal(`Eliminaste la sala ${nombre}`);
+        } else {
+            alert("Error al intentar borrar el clúster.");
         }
     };
 
@@ -291,11 +311,11 @@ export default function EquipoPage() {
 
     return (
         <div className={`flex h-screen overflow-hidden font-sans bg-[#09090b] text-zinc-100 relative`}>
-            {/* Patrón de puntos táctico (Coincidencia visual global) */}
+            {/* Patrón de puntos táctico */}
             <div className="absolute inset-0 pointer-events-none opacity-[0.03] bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] z-0" />
 
-            {/* SIDEBAR FIJO COMPLETO (Estructura persistente inmune) */}
-            <aside className="w-64 border-r border-zinc-800 bg-[#0c0c0e] flex flex-col justify-between shrink-0 z-25 relative">
+            {/* 💻 SIDEBAR FIJO - SÓLO DESKTOP */}
+            <aside className="w-64 border-r border-zinc-800 bg-[#0c0c0e] hidden lg:flex flex-col justify-between shrink-0 z-25 relative">
                 <div>
                     <div className="h-16 flex items-center space-x-3 px-6 border-b border-zinc-800/60">
                         <div className="w-7 h-7 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center shadow-sm">
@@ -332,21 +352,38 @@ export default function EquipoPage() {
             <div className="flex-1 flex flex-col relative overflow-hidden z-10">
 
                 {/* SUB-HEADER COMPARTIDO */}
-                <header className="h-16 border-b border-zinc-800 bg-[#09090b] flex items-center justify-between px-6 shrink-0 relative z-20">
-                    <div className="flex items-center gap-4">
+                <header className="h-16 border-b border-zinc-800 bg-[#09090b] flex items-center justify-between px-4 md:px-6 shrink-0 relative z-20 sticky top-0">
+                    <div className="flex items-center gap-3">
+                        {/* 📱 BOTÓN INTERACTIVO MODULAR PARA MÓVIL */}
+                        <div className="lg:hidden relative flex items-center">
+                            <button
+                                onClick={() => setIsNavExpanded(!isNavExpanded)}
+                                className="p-2.5 rounded-xl border border-zinc-800 text-indigo-400 bg-[#121214] hover:bg-zinc-800 transition-all flex items-center justify-center"
+                            >
+                                {isNavExpanded ? <X className="w-4 h-4 text-red-400" /> : <LayoutGrid className="w-4 h-4" />}
+                            </button>
+
+                            <div className={`absolute left-12 top-0 flex items-center gap-2 bg-[#0c0c0e] border border-zinc-800 p-1 rounded-xl transition-all duration-300 overflow-hidden shadow-2xl ${isNavExpanded ? 'opacity-100 translate-x-0 max-w-xs' : 'opacity-0 -translate-x-4 max-w-0 pointer-events-none'
+                                }`}>
+                                <Link href="/" className="p-2 text-zinc-500 hover:text-white"><Calendar className="w-3.5 h-3.5" /></Link>
+                                <Link href="/equipo" className="p-2 bg-zinc-800 text-white rounded-lg"><Users className="w-3.5 h-3.5" /></Link>
+                                <Link href="/estudio" className="p-2 text-zinc-500 hover:text-white"><BookOpen className="w-3.5 h-3.5" /></Link>
+                                <Link href="/analisis" className="p-2 text-zinc-500 hover:text-white"><Activity className="w-3.5 h-3.5" /></Link>
+                            </div>
+                        </div>
+
                         <button type="button" onClick={toggleVisualMode} className="p-2 rounded-xl border border-zinc-700 text-indigo-400 bg-[#121214] flex items-center justify-center">
                             {visualMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
                         </button>
-                        <h2 className="text-xs font-bold uppercase tracking-widest font-mono flex items-center gap-2 text-zinc-200">
-                            <Layers className="w-4 h-4 text-indigo-500" />
-                            {equipoActual ? `CURSO: ${equipoActual.nombre}` : "DASHBOARD GENERAL WORKSPACE"}
+                        <h2 className="text-xs font-bold uppercase tracking-widest font-mono flex items-center gap-2 text-zinc-200 max-w-[180px] sm:max-w-none truncate">
+                            {equipoActual ? `CURSO: ${equipoActual.nombre}` : "WORKSPACE GRUPAL"}
                         </h2>
                     </div>
                     {equipoActual && (
-                        <div className="flex items-center gap-4 font-mono text-[11px]">
-                            <span className="text-zinc-500 bg-zinc-900 border border-zinc-800 px-2.5 py-0.5 rounded-md">PIN: {equipoActual.acceso_pin}</span>
-                            <button onClick={handleCerrarSesionCluster} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1 rounded-xl font-bold uppercase transition-all border border-zinc-700">
-                                Cambiar Curso
+                        <div className="flex items-center gap-2 sm:gap-4 font-mono text-[10px] sm:text-[11px]">
+                            <span className="text-zinc-500 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-md hidden sm:inline">PIN: {equipoActual.acceso_pin}</span>
+                            <button onClick={handleCerrarSesionCluster} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-xl font-bold uppercase transition-all border border-zinc-700">
+                                Salir
                             </button>
                         </div>
                     )}
@@ -354,52 +391,68 @@ export default function EquipoPage() {
 
                 {/* VISTA DINÁMICA DE LA INTERFAZ */}
                 {!equipoActual ? (
-                    /* PORTAL DASHBOARD RECONSTRUIDO CON FONDO */
-                    <div className="flex-1 p-8 overflow-y-auto relative z-10">
-                        <div className="max-w-5xl mx-auto space-y-8 relative z-10">
+                    <div className="flex-1 p-4 md:p-8 overflow-y-auto relative z-10">
+                        <div className="max-w-5xl mx-auto space-y-6 md:space-y-8 relative z-10">
                             <div className="flex flex-col gap-1.5">
-                                <h1 className="text-lg font-black uppercase tracking-tight font-mono text-zinc-100">Panel de Clústeres Grupales</h1>
-                                <p className="text-xs text-zinc-500 font-mono">Genera salas Kanban independientes protegidas por contraseña para tus proyectos de estudio.</p>
+                                <h1 className="text-base md:text-lg font-black uppercase tracking-tight font-mono text-zinc-100">Panel de Clústeres Grupales</h1>
+                                <p className="text-xs text-zinc-500 font-mono">Genera salas Kanban independientes protegidas por contraseña para tus proyectos de estudio o conéctate al instante.</p>
 
-                                <div className="mt-4 flex items-center gap-3 bg-[#121214] border border-zinc-800 px-4 py-2.5 rounded-xl w-fit shadow-md">
-                                    <User className="w-4 h-4 text-indigo-400" />
-                                    <input value={nombreUsuarioGlobal} onChange={(e) => setNombreUsuarioGlobal(e.target.value)} placeholder="Introduce tu Alias para identificarte (Ej: Óscar)..." className="bg-transparent border-none focus:outline-none text-xs font-bold text-white w-64 font-mono" />
+                                {/* SECCIÓN ALIAS, PIN Y CONECTAR RESPONSIVA */}
+                                <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-[#121214] border border-zinc-800 p-3 rounded-2xl w-full max-w-3xl shadow-xl">
+                                    <div className="flex items-center gap-2 bg-[#09090b] border border-zinc-800/80 px-3 py-2 rounded-xl flex-1">
+                                        <User className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                                        <input value={nombreUsuarioGlobal} onChange={(e) => setNombreUsuarioGlobal(e.target.value)} placeholder="Introduce tu Alias (Ej: Óscar)..." className="bg-transparent border-none focus:outline-none text-xs text-white font-mono w-full" />
+                                    </div>
+                                    <div className="flex items-center gap-2 bg-[#09090b] border border-zinc-800/80 px-3 py-2 rounded-xl sm:w-44">
+                                        <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                                        <input type="password" value={passwordVerificar} onChange={(e) => setPasswordVerificar(e.target.value)} placeholder="Ingresar PIN..." className="bg-transparent border-none focus:outline-none text-xs text-white font-mono w-full text-indigo-400 tracking-wider font-bold" />
+                                    </div>
+                                    <button onClick={() => handleValidarYEntrar()} className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-xs font-black font-mono transition-all shadow-md uppercase tracking-wider">
+                                        Conectar
+                                    </button>
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {/* FORMULARIO COMPACTO DE CREACIÓN */}
-                                <div className="p-6 bg-[#121214] border border-dashed border-zinc-800 rounded-2xl flex flex-col justify-between h-52 hover:border-zinc-700 transition-all font-mono">
+                            {/* REJILLA DE CREACIÓN Y CURSOS ACTIVOS */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                                <div className="p-5 bg-[#121214] border border-dashed border-zinc-800 rounded-2xl flex flex-col justify-between h-48 hover:border-zinc-700 transition-all font-mono">
                                     <div className="space-y-2">
                                         <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest block">Fundar Nuevo Kanban</span>
-                                        <input value={nuevoGrupoNombre} onChange={(e) => setNuevoGrupoNombre(e.target.value)} placeholder="Nombre del Curso (Ej: COMUNICACION)..." className="w-full bg-[#09090b] border border-zinc-800 p-2.5 rounded-xl text-xs text-white focus:outline-none placeholder-zinc-700" />
-                                        <input type="password" value={nuevoGrupoPassword} onChange={(e) => setNuevoGrupoPassword(e.target.value)} placeholder="Asignar Contraseña / PIN..." className="w-full bg-[#09090b] border border-zinc-800 p-2.5 rounded-xl text-xs text-white focus:outline-none text-indigo-400 tracking-widest placeholder-zinc-700" />
+                                        <input value={nuevoGrupoNombre} onChange={(e) => setNuevoGrupoNombre(e.target.value)} placeholder="Nombre del Curso (Ej: COMUNICACION)..." className="w-full bg-[#09090b] border border-zinc-800 p-2 rounded-xl text-xs text-white focus:outline-none" />
+                                        <input type="password" value={nuevoGrupoPassword} onChange={(e) => setNuevoGrupoPassword(e.target.value)} placeholder="Asignar PIN..." className="w-full bg-[#09090b] border border-zinc-800 p-2 rounded-xl text-xs text-white focus:outline-none" />
                                     </div>
-                                    <button onClick={handleCrearYEntrar} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1">
-                                        <Plus className="w-4 h-4" /> Desplegar Sala
+                                    <button onClick={handleCrearYEntrar} className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1">
+                                        <Plus className="w-3.5 h-3.5" /> Desplegar Sala
                                     </button>
                                 </div>
 
-                                {/* REJILLA DE CURSOS Y BOTÓN DE INGRESO (Corrige el error de la foto) */}
                                 {listaGrupos.map(g => (
-                                    <div key={g.id} className="p-6 bg-[#121214] border border-zinc-800 rounded-2xl flex flex-col justify-between h-48 hover:border-indigo-500/30 transition-all shadow-lg group font-mono">
+                                    <div key={g.id} className="p-5 bg-[#121214] border border-zinc-800 rounded-2xl flex flex-col justify-between h-48 hover:border-indigo-500/30 transition-all shadow-lg group font-mono relative">
                                         <div>
-                                            <div className="w-8 h-8 rounded-lg bg-[#09090b] border border-zinc-800 flex items-center justify-center mb-3">
-                                                <Folder className="w-4 h-4 text-zinc-500 group-hover:text-indigo-400 transition-colors" />
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div className="w-8 h-8 rounded-lg bg-[#09090b] border border-zinc-800 flex items-center justify-center">
+                                                    <Folder className="w-4 h-4 text-zinc-500 group-hover:text-indigo-400 transition-colors" />
+                                                </div>
+                                                <button
+                                                    onClick={(e) => handleEliminarEquipo(g.id, g.nombre, e)}
+                                                    className="p-1.5 rounded bg-red-500/10 border border-red-500/20 text-red-400 md:opacity-0 group-hover:opacity-100 transition-all duration-150 hover:bg-red-500/20"
+                                                    title="Eliminar este clúster"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
-                                            <h3 className="font-black text-xs uppercase tracking-wider text-zinc-200">{g.nombre}</h3>
-                                            <p className="text-[9px] text-zinc-600 font-mono mt-1 truncate">ID: {g.id.substring(0,8).toUpperCase()}</p>
+                                            <h3 className="font-black text-xs uppercase tracking-wider text-zinc-200 truncate">{g.nombre}</h3>
+                                            <p className="text-[9px] text-zinc-600 font-mono mt-0.5 truncate">ID: {g.id.substring(0, 8).toUpperCase()}</p>
                                         </div>
-                                        
-                                        {/* BOTÓN DE INGRESO QUE APARECERÁ AHORA */}
-                                        <button 
-                                            onClick={() => { 
-                                                if(!nombreUsuarioGlobal.trim()){ alert("Digita tu nombre en la barra de arriba."); return; } 
-                                                setGrupoSeleccionado(g); 
-                                            }} 
-                                            className="w-full py-2.5 bg-zinc-850 text-zinc-300 hover:text-white text-[10px] font-black rounded-xl group-hover:bg-indigo-600 transition-all flex items-center justify-center gap-2 border border-zinc-800/80 group-hover:border-indigo-500"
+
+                                        <button
+                                            onClick={() => {
+                                                if (!nombreUsuarioGlobal.trim()) { alert("Digita tu nombre en la barra de arriba."); return; }
+                                                setGrupoSeleccionado(g);
+                                            }}
+                                            className="w-full py-2 bg-zinc-850 text-zinc-300 hover:text-white text-[10px] font-black rounded-xl group-hover:bg-indigo-600 transition-all flex items-center justify-center gap-2 border border-zinc-800/80 group-hover:border-indigo-500"
                                         >
-                                            <Lock className="w-3 h-3 text-zinc-500 group-hover:text-white" /> INGRESAR CON PIN
+                                            <Lock className="w-3 h-3 text-zinc-500 group-hover:text-white" /> VERIFICAR SEGURIDAD
                                         </button>
                                     </div>
                                 ))}
@@ -407,9 +460,9 @@ export default function EquipoPage() {
                         </div>
                     </div>
                 ) : (
-                    /* 🔴 KANBAN ULTRA AVANZADO CON SOPORTE COMPLETO DE ELEMENTOS */
+                    /* 🔴 RENDIMIENTO KANBAN RESPONSIVO EN FILAS/COLUMNAS FLUIDAS */
                     <div className="flex-1 flex flex-col overflow-hidden relative z-10">
-                        <div className="p-3 bg-[#0c0c0e] border-b border-zinc-800/60 flex justify-end px-6 relative z-10">
+                        <div className="p-3 bg-[#0c0c0e] border-b border-zinc-800/60 flex justify-end px-4 md:px-6 relative z-10">
                             <div className="flex items-center space-x-2 font-mono text-xs">
                                 <Filter className="w-3.5 h-3.5 text-zinc-500" />
                                 <select value={miembroFiltrado || ''} onChange={(e) => setMiembroFiltrado(e.target.value || null)} className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 focus:outline-none text-white text-[11px]">
@@ -421,11 +474,11 @@ export default function EquipoPage() {
                             </div>
                         </div>
 
-                        {/* RENDERIZADO DEL KANBAN PREMIUM */}
-                        <div className="flex-1 flex gap-5 p-6 overflow-x-auto items-start pb-44 relative z-10">
+                        {/* TABLERO KANBAN RESPONSIVO (Flex-Col en Móviles, Flex-Row en PCs) */}
+                        <div className="flex-1 flex flex-col lg:flex-row gap-5 p-4 md:p-6 overflow-x-visible lg:overflow-x-auto items-stretch lg:items-start pb-44 relative z-10">
                             {columns.map(col => (
-                                <div key={col.id} className="flex flex-col max-h-full w-[350px] shrink-0 rounded-2xl p-3 border bg-[#121214]/40 border-zinc-800 border-t-4" onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, col.id)}>
-                                    <div className="mb-4 flex justify-between items-center px-1 font-mono text-xs">
+                                <div key={col.id} className="flex flex-col max-h-none lg:max-h-full w-full lg:w-[350px] shrink-0 rounded-2xl p-3 border bg-[#121214]/40 border-zinc-800 border-t-4" onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, col.id)}>
+                                    <div className="mb-3 flex justify-between items-center px-1 font-mono text-xs">
                                         <span className="font-bold uppercase tracking-wider flex items-center gap-2">
                                             <div className={`w-2 h-2 rounded-full ${col.dot}`} />
                                             <span className={col.color}>{col.title}</span>
@@ -453,17 +506,17 @@ export default function EquipoPage() {
                                         </form>
                                     )}
 
-                                    <div className="space-y-3 overflow-y-auto pr-1 min-h-[150px]">
+                                    <div className="space-y-3 overflow-y-visible lg:overflow-y-auto pr-1 min-h-[100px]">
                                         {eventosFiltrados.filter(e => (e.status || 'pendiente') === col.id).map(ev => (
                                             <div key={ev.id} draggable onDragStart={(e) => handleDragStart(e, ev.id)} onClick={() => setSelectedTask(ev)} className="p-4 rounded-xl border bg-[#121214] border-zinc-800/90 hover:border-zinc-700 cursor-pointer relative group transition-all duration-150">
-                                                <button type="button" onClick={(e) => deleteEvent(ev.id, e)} className="absolute top-3 right-3 p-1 rounded opacity-0 group-hover:opacity-100 transition-all bg-[#09090b] border border-zinc-800 text-zinc-500 hover:text-red-400">
+                                                <button type="button" onClick={(e) => deleteEvent(ev.id, e)} className="absolute top-3 right-3 p-1.5 rounded opacity-100 lg:opacity-0 group-hover:opacity-100 transition-all bg-[#09090b] border border-zinc-800 text-zinc-500 hover:text-red-400">
                                                     <Trash2 className="w-3.5 h-3.5" />
                                                 </button>
                                                 <div className="flex justify-between font-mono text-[9px] text-zinc-500 mb-1.5">
                                                     <span className={`px-1.5 py-0.2 rounded border ${getPriorityStyles(ev.category)}`}>{ev.category || 'baja'}</span>
                                                     <span>📅 {ev.fecha_limite ? ev.fecha_limite.split('T')[0] : 'Hoy'}</span>
                                                 </div>
-                                                <h4 className="text-xs font-bold text-zinc-200 font-mono tracking-tight line-clamp-1">{ev.title}</h4>
+                                                <h4 className="text-xs font-bold text-zinc-200 font-mono tracking-tight line-clamp-1 pr-6">{ev.title}</h4>
                                                 <p className="text-[11px] mt-1 font-mono text-zinc-500 line-clamp-2 leading-relaxed">{ev.description}</p>
 
                                                 <div className="mt-3 pt-2.5 border-t border-zinc-800/40 flex justify-between items-center text-[10px] font-mono text-zinc-500">
@@ -477,7 +530,7 @@ export default function EquipoPage() {
                             ))}
 
                             {/* BITÁCORA MÈTRICAS ADJUNTA AL CANVAS */}
-                            <div className="w-64 shrink-0 p-4 font-mono text-[11px] bg-[#121214]/60 border border-zinc-800 rounded-2xl space-y-4 relative z-10">
+                            <div className="w-full lg:w-64 shrink-0 p-4 font-mono text-[11px] bg-[#121214]/60 border border-zinc-800 rounded-2xl space-y-4 relative z-10">
                                 <h4 className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Métricas de Rendimiento</h4>
                                 <div className="p-3.5 bg-[#09090b] border border-zinc-800/60 rounded-xl space-y-2">
                                     <div className="flex justify-between items-center text-[10px]">
@@ -491,7 +544,7 @@ export default function EquipoPage() {
                                 <div className="p-3.5 bg-[#09090b] border border-zinc-800/60 rounded-xl text-[11px]">
                                     <div className="flex justify-between items-center">
                                         <span className="text-zinc-500">Ventana Ideal:</span>
-                                        <span className="text-emerald-500 font-black bg-emerald-500/5 px-2 py-0.5 border border-emerald-500/10 rounded-md">
+                                        <span className="text-emerald-500 font-black bg-emerald-500/5 px-2 py-0.5 border border-emerald-500/10 rounded-md truncate">
                                             {escanearHuecosEquipoDinámico()}
                                         </span>
                                     </div>
@@ -503,20 +556,20 @@ export default function EquipoPage() {
                             </div>
                         </div>
 
-                        {/* ACCIÓN BARRA INFERIOR AVANZADA */}
-                        <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-[#09090b] via-[#09090b]/95 to-transparent z-20">
-                            <form onSubmit={handleAddTaskBar} className="max-w-3xl mx-auto border p-3.5 rounded-2xl shadow-2xl flex flex-col gap-3 bg-[#121214] border-zinc-800/90 font-mono relative z-30">
-                                <div className="flex items-center gap-3">
-                                    <input value={inputText} onChange={(e) => setInputText(e.target.value)} placeholder="Nuevo post-it general para enviar al clúster..." className="flex-1 bg-transparent border-none focus:outline-none text-xs text-white placeholder-zinc-700" />
-                                    <div className="flex items-center space-x-2 shrink-0">
+                        {/* ACCIÓN BARRA INFERIOR AVANZADA RESPONSIVA */}
+                        <div className="absolute bottom-0 left-0 right-0 p-4 md:p-6 bg-gradient-to-t from-[#09090b] via-[#09090b]/95 to-transparent z-20 pb-8 lg:pb-6">
+                            <form onSubmit={handleAddTaskBar} className="max-w-3xl mx-auto border p-3 rounded-2xl shadow-2xl flex flex-col gap-2.5 bg-[#121214] border-zinc-800/90 font-mono relative z-30">
+                                <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+                                    <input value={inputText} onChange={(e) => setInputText(e.target.value)} placeholder="Nuevo post-it general para enviar al clúster..." className="flex-1 min-w-[180px] bg-transparent border-none focus:outline-none text-xs text-white placeholder-zinc-700" />
+                                    <div className="flex items-center space-x-2 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
                                         <input type="date" value={inputFecha} onChange={(e) => setInputFecha(e.target.value)} className="text-[10px] px-2 py-1 rounded-lg border bg-transparent border-zinc-800 text-zinc-400" />
                                         <select value={priorityBar} onChange={(e: any) => setPriorityBar(e.target.value)} className="text-[10px] px-2 py-1 rounded-lg border bg-transparent border-zinc-800 text-zinc-400">
                                             <option value="baja">Baja</option>
                                             <option value="media">Media</option>
                                             <option value="alta">Alta</option>
                                         </select>
+                                        <button type="submit" className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-xl text-xs font-black transition-all">PUSH</button>
                                     </div>
-                                    <button type="submit" className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-xl text-xs font-black transition-all">PUSH</button>
                                 </div>
                                 <input value={inputDesc} onChange={(e) => setInputDesc(e.target.value)} placeholder="Especificaciones, apuntes o detalles del entregable grupal..." className="bg-transparent border-none focus:outline-none text-[11px] placeholder-zinc-700 text-zinc-400 px-0.5" />
                             </form>
