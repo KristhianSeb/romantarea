@@ -390,7 +390,19 @@ export default function EquipoPage() {
                                             <h3 className="font-bold text-xs uppercase tracking-wider text-zinc-200">{g.nombre}</h3>
                                             <p className="text-[9px] text-zinc-600 font-mono mt-1 truncate">HASH: {g.id}</p>
                                         </div>
-                                        <button onClick={() => { if (!nombreUsuarioGlobal.trim()) { alert("Digita tu nombre en la barra de arriba, hermano."); return; } setGrupoSeleccionado(g); }} className="w-full py-2.5 bg-zinc-850 text-zinc-300 hover:text-white text-[10px] font-black rounded-xl group-hover:bg-indigo-600 transition-all flex items-center justify-center gap-2 border border-zinc-800/80 group-hover:border-indigo-500">
+                                        {/* BOTÓN FORZADO PARA DISPARAR EL MODAL DE PIN */}
+                                        <button 
+                                            type="button"
+                                            onClick={() => { 
+                                                console.log("Clic detectado en:", g); // Debug
+                                                if(!nombreUsuarioGlobal.trim()){ 
+                                                    alert("Digita tu nombre en la barra de arriba, hermano."); 
+                                                    return; 
+                                                } 
+                                                setGrupoSeleccionado(g); // ESTO DEBE ABRIR EL MODAL
+                                            }} 
+                                            className="w-full py-2.5 bg-zinc-850 text-zinc-300 hover:text-white text-[10px] font-black rounded-xl group-hover:bg-indigo-600 transition-all flex items-center justify-center gap-2 border border-zinc-800/80 group-hover:border-indigo-500"
+                                        >
                                             <Lock className="w-3 h-3 text-zinc-500 group-hover:text-white" /> INGRESAR CON PIN
                                         </button>
                                     </div>
